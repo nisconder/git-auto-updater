@@ -26,9 +26,12 @@ python check_env.py
 
 ```bash
 python test_basic.py
+python -m unittest discover -s tests -v
 ```
 
 预期结果：测试通过且无异常退出。
+
+第二条命令会创建临时本地 Git 仓库，验证异名 upstream、含斜杠的远端/分支、自定义 fetch refspec、快进更新、本地改动保护、分叉拒绝、detached HEAD，以及命令超时和参数校验，无需访问网络或修改用户 Git 身份配置。
 
 ## 完整验证步骤
 

@@ -70,6 +70,7 @@ python src/git_auto_updater.py /path/to/repo --remote https://github.com/user/re
 - `repo_path`: 本地仓库路径（必填）
 - `--remote, -r`: 远程仓库 URL（首次克隆时使用）
 - `--interval, -i`: 检查间隔（秒，正整数），默认 300 秒（5 分钟）
+- `--command-timeout`: 每条 Git 命令的超时（秒，正整数），默认 120 秒；超时后本次操作失败，后续检查可继续运行
 - `--once`: 只检查一次，不持续运行
 
 #### 使用示例
@@ -135,6 +136,7 @@ C:\Users\yourname\repos\project2|https://github.com/username/project2.git
 - `--once`: 只检查一次，不持续运行
 - `--status, -s`: 显示所有仓库状态
 - `--workers, -w`: 多仓库并发线程上限，默认 4
+- `--command-timeout`: 每条 Git 命令的超时（秒，正整数），默认 120 秒，应用于所有仓库
 
 #### 使用示例
 
@@ -163,9 +165,10 @@ git-multi-updater --workers 6
 工具使用以下策略更新仓库：
 
 1. 解析当前仓库应使用的远端（优先匹配配置 URL，避免与 `origin` 关系不一致）
-2. `git fetch <remote>` - 获取远程更新
-3. 检测工作区是否干净（如有未提交改动或未跟踪文件会跳过）
-4. `git merge --ff-only <remote>/<当前分支>` - 仅执行快进更新，避免覆盖本地工作
+2. 读取当前分支实际配置的 upstream 远端分支（例如本地 `work` 跟踪 `origin/main` 时使用 `refs/heads/main`）；未配置 upstream 或明确选择了另一远端时使用同名分支
+3. `git fetch <remote> <远端分支 ref>` - 获取指定分支的远程更新
+4. 检测工作区是否干净（如有未提交改动或未跟踪文件会跳过）
+5. `git merge --ff-only FETCH_HEAD` - 对刚获取的分支仅执行快进更新，避免覆盖本地工作；detached HEAD 会跳过更新
 
 这个策略会优先保护本地未提交内容，不再使用强制重置和清理。
 
@@ -237,6 +240,7 @@ python check_env.py
 
 # 运行测试
 python test_basic.py
+python -m unittest discover -s tests -v
 
 # 创建虚拟环境（可选）
 python -m venv venv

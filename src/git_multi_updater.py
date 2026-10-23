@@ -16,8 +16,11 @@ def positive_int(value: str) -> int:
 
 
 class GitRepoManager(GitUpdaterCore):
-    def __init__(self, local_path: str, remote_url: str, check_interval: int = 300):
-        super().__init__(local_path, remote_url=remote_url, check_interval=check_interval, logger=self.log)
+    def __init__(self, local_path: str, remote_url: str, check_interval: int = 300, command_timeout: float = 120):
+        super().__init__(
+            local_path, remote_url=remote_url, check_interval=check_interval,
+            logger=self.log, command_timeout=command_timeout,
+        )
 
     def log(self, message: str) -> None:
         timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -26,10 +29,11 @@ class GitRepoManager(GitUpdaterCore):
 
 
 class MultiRepoManager:
-    def __init__(self, config_file: str, max_workers: int = 4):
+    def __init__(self, config_file: str, max_workers: int = 4, command_timeout: float = 120):
         self.config_file = Path(config_file)
         self.repos: List[GitRepoManager] = []
         self.max_workers = max_workers
+        self.command_timeout = command_timeout
 
     def load_config(self) -> None:
         if not self.config_file.exists():
@@ -46,7 +50,10 @@ class MultiRepoManager:
                 parts = line.split('|', 1)
                 if len(parts) == 2:
                     local_path, remote_url = parts
-                    self.repos.append(GitRepoManager(local_path.strip(), remote_url.strip()))
+                    self.repos.append(GitRepoManager(
+                        local_path.strip(), remote_url.strip(),
+                        command_timeout=self.command_timeout,
+                    ))
                 else:
                     print(f"忽略无效配置行 {line_number}: {line}")
 
@@ -99,6 +106,12 @@ def main():
             return positive_int(value)
         except (TypeError, ValueError):
             raise argparse.ArgumentTypeError('interval must be a positive integer')
+
+    def parse_timeout(value: str) -> int:
+        try:
+            return positive_int(value)
+        except (TypeError, ValueError):
+            raise argparse.ArgumentTypeError('command timeout must be a positive integer')
     
     parser = argparse.ArgumentParser(description='Git repository auto updater (multi-repo)')
     parser.add_argument('--config', '-c', default='git_repos.txt',
@@ -111,10 +124,14 @@ def main():
                        help='Print status for all repositories')
     parser.add_argument('--workers', '-w', type=parse_interval, default=4,
                        help='Max worker threads for multi-repo checks (positive integer), default: 4')
+    parser.add_argument('--command-timeout', type=parse_timeout, default=120,
+                       help='Timeout for each Git command in seconds (positive integer), default: 120')
     
     args = parser.parse_args()
     
-    manager = MultiRepoManager(args.config, max_workers=args.workers)
+    manager = MultiRepoManager(
+        args.config, max_workers=args.workers, command_timeout=args.command_timeout,
+    )
     manager.load_config()
 
     if not manager.repos:

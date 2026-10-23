@@ -13,9 +13,12 @@ def positive_int(value: str) -> int:
     return interval
 
 class GitAutoUpdater:
-    def __init__(self, repo_path: str, check_interval: int = 300):
+    def __init__(self, repo_path: str, check_interval: int = 300, command_timeout: float = 120):
         self.repo_path = Path(repo_path)
-        self.core = GitUpdaterCore(repo_path, check_interval=check_interval, logger=self._log)
+        self.core = GitUpdaterCore(
+            repo_path, check_interval=check_interval, logger=self._log,
+            command_timeout=command_timeout,
+        )
 
     def run_command(self, command: list[str], cwd: Optional[Path] = None) -> tuple[bool, str]:
         return self.core.run_command(command, cwd=cwd)
@@ -69,6 +72,12 @@ def main():
             return positive_int(value)
         except (TypeError, ValueError):
             raise argparse.ArgumentTypeError('interval must be a positive integer')
+
+    def parse_timeout(value: str) -> int:
+        try:
+            return positive_int(value)
+        except (TypeError, ValueError):
+            raise argparse.ArgumentTypeError('command timeout must be a positive integer')
     
     parser = argparse.ArgumentParser(description='Git repository auto updater')
     parser.add_argument('repo_path', help='Local repository path')
@@ -77,10 +86,12 @@ def main():
                        help='Check interval in seconds (positive integer), default: 300 (5 min)')
     parser.add_argument('--once', action='store_true',
                        help='Run one check only, then exit')
+    parser.add_argument('--command-timeout', type=parse_timeout, default=120,
+                       help='Timeout for each Git command in seconds (positive integer), default: 120')
     
     args = parser.parse_args()
     
-    updater = GitAutoUpdater(args.repo_path, args.interval)
+    updater = GitAutoUpdater(args.repo_path, args.interval, args.command_timeout)
     
     if args.once:
         updater.run_once(args.remote)
