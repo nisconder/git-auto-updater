@@ -152,6 +152,56 @@ class RepositoryUpdateTests(unittest.TestCase):
         self.assertTrue(updater.check_and_update())
         self.assertEqual(updater.get_local_commit(), target)
 
+    def run_multi_once(self, *repos):
+        config = self.root / 'repos.txt'
+        config.write_text(''.join(f'{local}|{remote}\n' for local, remote in repos), encoding='utf-8')
+        return subprocess.run(
+            [sys.executable, str(ROOT / 'src' / 'git_multi_updater.py'), '--once', '--config', str(config)],
+            cwd=self.root, capture_output=True, encoding='utf-8', timeout=30,
+            env={**os.environ, 'PYTHONIOENCODING': 'utf-8'},
+        )
+
+    def test_multi_once_clone_no_change_and_fast_forward_succeed(self):
+        destination = self.root / 'new-clone'
+        repo = (destination, self.remote)
+        for _ in range(2):
+            result = self.run_multi_once(repo)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        target = self.advance_remote()
+        result = self.run_multi_once(repo)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.git(destination, 'rev-parse', 'HEAD'), target)
+
+    def test_multi_once_clone_failure_still_processes_other_repos(self):
+        destination = self.root / 'healthy-clone'
+        result = self.run_multi_once(
+            (self.root / 'failed-clone', self.root / 'missing.git'), (destination, self.remote),
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('克隆失败', result.stdout)
+        self.assertEqual(self.git(destination, 'rev-parse', 'HEAD'), self.updater.get_local_commit())
+
+    def test_multi_once_failed_remote_check_and_refused_update_fail(self):
+        result = self.run_multi_once((self.local, self.root / 'missing.git'))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('无法获取提交信息', result.stdout)
+        self.advance_remote()
+        (self.local / 'draft.txt').write_text('local work', encoding='utf-8')
+        result = self.run_multi_once((self.local, self.remote))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertTrue((self.local / 'draft.txt').exists())
+
+    def test_multi_once_worker_exception_fails(self):
+        parent = self.root / 'plain-file'
+        parent.touch()
+        result = self.run_multi_once((parent / 'local', self.remote))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('任务执行异常', result.stdout)
+
+    def test_multi_once_requires_configured_repos(self):
+        result = self.run_multi_once()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
 
 class TimeoutTests(unittest.TestCase):
     def test_hanging_command_returns_failure_within_timeout(self):

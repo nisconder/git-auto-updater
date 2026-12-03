@@ -133,7 +133,7 @@ C:\Users\yourname\repos\project2|https://github.com/username/project2.git
 
 - `--config, -c`: 配置文件路径，默认为 `git_repos.txt`
 - `--interval, -i`: 检查间隔（秒，正整数），默认 300 秒（5 分钟）
-- `--once`: 只检查一次，不持续运行
+- `--once` 检查完所有仓库后退出。全部成功或已是最新时退出码为 `0`。任一仓库克隆、检查或更新失败，或配置中没有可检查的仓库时，退出码为 `1`。
 - `--status, -s`: 显示所有仓库状态
 - `--workers, -w`: 多仓库并发线程上限，默认 4
 - `--command-timeout`: 每条 Git 命令的超时（秒，正整数），默认 120 秒，应用于所有仓库

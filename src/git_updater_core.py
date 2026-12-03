@@ -4,9 +4,16 @@ import signal
 import subprocess
 import time
 from datetime import datetime
+from enum import Enum, auto
 from math import isfinite
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
+
+
+class _UpdateResult(Enum):
+    UP_TO_DATE = auto()
+    UPDATED = auto()
+    FAILED = auto()
 
 
 class GitUpdaterCore:
@@ -253,26 +260,30 @@ class GitUpdaterCore:
         return True
 
     def check_and_update(self) -> bool:
+        """Return whether this check updated the repository."""
+        return self._check_and_update() is _UpdateResult.UPDATED
+
+    def _check_and_update(self) -> _UpdateResult:
         if not self.local_path.exists():
-            return False
+            return _UpdateResult.FAILED
 
         remote_name = self.resolve_remote_name()
         if not remote_name:
             self.log("未找到可用远端")
-            return False
+            return _UpdateResult.FAILED
 
         remote_commit = self.get_remote_commit(remote_name)
         local_commit = self.get_local_commit()
 
         if not remote_commit or not local_commit:
             self.log("无法获取提交信息")
-            return False
+            return _UpdateResult.FAILED
 
-        if remote_commit != local_commit:
-            self.log(f"检测到更新: {local_commit[:8]} -> {remote_commit[:8]}")
-            return self.update_repo()
+        if remote_commit == local_commit:
+            return _UpdateResult.UP_TO_DATE
 
-        return False
+        self.log(f"检测到更新: {local_commit[:8]} -> {remote_commit[:8]}")
+        return _UpdateResult.UPDATED if self.update_repo() else _UpdateResult.FAILED
 
     def clone_if_not_exists(self) -> bool:
         if self.local_path.exists():
@@ -294,10 +305,11 @@ class GitUpdaterCore:
         self.log(f"克隆失败: {output}")
         return False
 
-    def run_once(self) -> None:
-        self.clone_if_not_exists()
-        if self.local_path.exists():
-            self.check_and_update()
+    def run_once(self) -> bool:
+        """Return whether the repository was successfully checked or updated."""
+        if not self.local_path.exists() and not self.clone_if_not_exists():
+            return False
+        return self._check_and_update() is not _UpdateResult.FAILED
 
     def run_forever(self) -> None:
         self.clone_if_not_exists()

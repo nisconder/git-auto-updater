@@ -57,18 +57,22 @@ class MultiRepoManager:
                 else:
                     print(f"忽略无效配置行 {line_number}: {line}")
 
-    def run_all_once(self) -> None:
+    def run_all_once(self) -> bool:
         print(f"开始检查 {len(self.repos)} 个仓库...")
         worker_count = max(1, min(self.max_workers, len(self.repos)))
+        all_succeeded = True
 
         with ThreadPoolExecutor(max_workers=worker_count) as executor:
             future_map = {executor.submit(repo.run_once): repo for repo in self.repos}
             for future in as_completed(future_map):
                 repo = future_map[future]
                 try:
-                    future.result()
+                    if not future.result():
+                        all_succeeded = False
                 except Exception as e:
+                    all_succeeded = False
                     print(f"[{repo.local_path.name}] 任务执行异常: {e}")
+        return all_succeeded
 
     def run_all_forever(self) -> None:
         print(f"开始监控 {len(self.repos)} 个仓库（最大并发线程: {self.max_workers}）...")
@@ -98,7 +102,7 @@ class MultiRepoManager:
         print("-" * 50)
 
 
-def main():
+def main() -> int:
     import argparse
 
     def parse_interval(value: str) -> int:
@@ -136,7 +140,7 @@ def main():
 
     if not manager.repos:
         print("没有找到配置的仓库")
-        return
+        return 1 if args.once else 0
 
     for repo in manager.repos:
         repo.check_interval = args.interval
@@ -144,10 +148,11 @@ def main():
     if args.status:
         manager.print_status()
     elif args.once:
-        manager.run_all_once()
+        return 0 if manager.run_all_once() else 1
     else:
         manager.run_all_forever()
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
