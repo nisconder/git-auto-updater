@@ -1,4 +1,5 @@
 """Behavior tests against temporary local repositories; no network is used."""
+import io
 import os
 import subprocess
 import sys
@@ -14,6 +15,22 @@ sys.path.insert(0, str(ROOT / 'src'))
 from git_auto_updater import GitAutoUpdater
 from git_multi_updater import GitRepoManager, MultiRepoManager
 from git_updater_core import GitUpdaterCore
+
+
+class ConsoleTests(unittest.TestCase):
+    def test_redirected_output_preserves_encodable_text_and_escapes_the_rest(self):
+        message = '检测到更新 café €'
+        for encoding in ('cp1252', 'utf-8'):
+            with self.subTest(encoding=encoding), io.TextIOWrapper(io.BytesIO(), encoding=encoding) as stream:
+                with patch('sys.stdout', stream):
+                    GitRepoManager('demo', 'origin').log(message)
+                    GitAutoUpdater('demo').core.log(message)
+                    MultiRepoManager('unused').print_status()
+                stream.flush()
+                lines = stream.buffer.getvalue().decode(encoding).splitlines()
+                expected = message.encode(encoding, 'backslashreplace').decode(encoding)
+                self.assertTrue(lines[0].endswith('[demo] ' + expected))
+                self.assertEqual(lines[1], expected)
 
 
 class RepositoryUpdateTests(unittest.TestCase):
@@ -160,6 +177,13 @@ class RepositoryUpdateTests(unittest.TestCase):
             cwd=self.root, capture_output=True, encoding='utf-8', timeout=30,
             env={**os.environ, 'PYTHONIOENCODING': 'utf-8'},
         )
+
+    def test_multi_once_clones_nested_relative_destination_exactly_once(self):
+        relative = Path('workspace') / 'project'
+        result = self.run_multi_once((relative, self.remote))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.git(self.root / relative, 'rev-parse', 'HEAD'), self.updater.get_local_commit())
+        self.assertFalse((self.root / relative.parent / relative).exists())
 
     def test_multi_once_clone_no_change_and_fast_forward_succeed(self):
         destination = self.root / 'new-clone'

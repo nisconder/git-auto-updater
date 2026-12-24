@@ -3,14 +3,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from git_updater_core import GitUpdaterCore
+from git_updater_core import GitUpdaterCore, positive_argument, positive_int, print_status_line
 
-
-def positive_int(value: str) -> int:
-    interval = int(value)
-    if interval <= 0:
-        raise ValueError
-    return interval
 
 class GitAutoUpdater:
     def __init__(self, repo_path: str, check_interval: int = 300, command_timeout: float = 120):
@@ -24,7 +18,7 @@ class GitAutoUpdater:
         return self.core.run_command(command, cwd=cwd)
 
     def _log(self, message: str) -> None:
-        print(message)
+        print_status_line(message)
 
     def get_current_branch(self) -> Optional[str]:
         return self.core.get_current_branch()
@@ -49,7 +43,7 @@ class GitAutoUpdater:
         if self.repo_path.exists():
             self.check_and_update()
         else:
-            print(f"仓库路径不存在: {self.repo_path}，请提供 --remote 用于首次克隆")
+            print_status_line(f"仓库路径不存在: {self.repo_path}，请提供 --remote 用于首次克隆")
 
     def run_forever(self, remote_url: Optional[str] = None) -> None:
         if remote_url:
@@ -59,34 +53,22 @@ class GitAutoUpdater:
             if self.repo_path.exists():
                 self.check_and_update()
             else:
-                print(f"仓库路径不存在: {self.repo_path}，请提供 --remote 用于首次克隆")
-            print(f"等待 {self.core.check_interval} 秒后再次检查...")
+                print_status_line(f"仓库路径不存在: {self.repo_path}，请提供 --remote 用于首次克隆")
+            print_status_line(f"等待 {self.core.check_interval} 秒后再次检查...")
             time.sleep(self.core.check_interval)
 
 
 def main():
     import argparse
 
-    def parse_interval(value: str) -> int:
-        try:
-            return positive_int(value)
-        except (TypeError, ValueError):
-            raise argparse.ArgumentTypeError('interval must be a positive integer')
-
-    def parse_timeout(value: str) -> int:
-        try:
-            return positive_int(value)
-        except (TypeError, ValueError):
-            raise argparse.ArgumentTypeError('command timeout must be a positive integer')
-    
     parser = argparse.ArgumentParser(description='Git repository auto updater')
     parser.add_argument('repo_path', help='Local repository path')
     parser.add_argument('--remote', '-r', help='Remote repository URL (used for first clone)')
-    parser.add_argument('--interval', '-i', type=parse_interval, default=300,
+    parser.add_argument('--interval', '-i', type=positive_argument('interval'), default=300,
                        help='Check interval in seconds (positive integer), default: 300 (5 min)')
     parser.add_argument('--once', action='store_true',
                        help='Run one check only, then exit')
-    parser.add_argument('--command-timeout', type=parse_timeout, default=120,
+    parser.add_argument('--command-timeout', type=positive_argument('command timeout'), default=120,
                        help='Timeout for each Git command in seconds (positive integer), default: 120')
     
     args = parser.parse_args()
