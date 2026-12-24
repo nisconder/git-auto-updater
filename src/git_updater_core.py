@@ -3,12 +3,22 @@ import argparse
 import os
 import signal
 import subprocess
+import sys
 import time
 from datetime import datetime
 from enum import Enum, auto
 from math import isfinite
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
+
+
+def print_status_line(message: str) -> None:
+    """Keep redirected output usable on Windows without changing the caller's stream."""
+    try:
+        print(message)
+    except UnicodeEncodeError as error:
+        encoding = getattr(sys.stdout, 'encoding', None) or error.encoding
+        print(message.encode(encoding, 'backslashreplace').decode(encoding))
 
 
 def positive_int(value: str) -> int:
@@ -77,7 +87,7 @@ class GitUpdaterCore:
 
         timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         repo_name = self.local_path.name
-        print(f"[{timestamp}] [{repo_name}] {message}")
+        print_status_line(f"[{timestamp}] [{repo_name}] {message}")
 
     def run_command(self, command: List[str], cwd: Optional[Path] = None) -> Tuple[bool, str]:
         if self._is_identity_write_command(command):

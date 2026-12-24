@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from git_updater_core import GitUpdaterCore, positive_argument, positive_int
+from git_updater_core import GitUpdaterCore, positive_argument, positive_int, print_status_line
 
 
 class GitAutoUpdater:
@@ -18,7 +18,7 @@ class GitAutoUpdater:
         return self.core.run_command(command, cwd=cwd)
 
     def _log(self, message: str) -> None:
-        print(message)
+        print_status_line(message)
 
     def get_current_branch(self) -> Optional[str]:
         return self.core.get_current_branch()
@@ -43,7 +43,7 @@ class GitAutoUpdater:
         if self.repo_path.exists():
             self.check_and_update()
         else:
-            print(f"仓库路径不存在: {self.repo_path}，请提供 --remote 用于首次克隆")
+            print_status_line(f"仓库路径不存在: {self.repo_path}，请提供 --remote 用于首次克隆")
 
     def run_forever(self, remote_url: Optional[str] = None) -> None:
         if remote_url:
@@ -53,8 +53,8 @@ class GitAutoUpdater:
             if self.repo_path.exists():
                 self.check_and_update()
             else:
-                print(f"仓库路径不存在: {self.repo_path}，请提供 --remote 用于首次克隆")
-            print(f"等待 {self.core.check_interval} 秒后再次检查...")
+                print_status_line(f"仓库路径不存在: {self.repo_path}，请提供 --remote 用于首次克隆")
+            print_status_line(f"等待 {self.core.check_interval} 秒后再次检查...")
             time.sleep(self.core.check_interval)
 
 
