@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import os
 import signal
 import subprocess
@@ -8,6 +9,23 @@ from enum import Enum, auto
 from math import isfinite
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
+
+
+def positive_int(value: str) -> int:
+    number = int(value)
+    if number <= 0:
+        raise ValueError
+    return number
+
+
+def positive_argument(label: str):
+    def parse(value: str) -> int:
+        try:
+            return positive_int(value)
+        except (TypeError, ValueError):
+            raise argparse.ArgumentTypeError(f'{label} must be a positive integer') from None
+
+    return parse
 
 
 class _UpdateResult(Enum):
@@ -297,7 +315,8 @@ class GitUpdaterCore:
         parent_dir = self.local_path.parent
         parent_dir.mkdir(parents=True, exist_ok=True)
 
-        success, output = self.run_command(['git', 'clone', self.remote_url, str(self.local_path)], cwd=parent_dir)
+        # Git runs in the parent already. Passing the full relative path repeats it.
+        success, output = self.run_command(['git', 'clone', '--', self.remote_url, self.local_path.name], cwd=parent_dir)
         if success:
             self.log("克隆成功")
             return True

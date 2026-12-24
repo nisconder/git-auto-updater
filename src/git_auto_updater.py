@@ -3,14 +3,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from git_updater_core import GitUpdaterCore
+from git_updater_core import GitUpdaterCore, positive_argument, positive_int
 
-
-def positive_int(value: str) -> int:
-    interval = int(value)
-    if interval <= 0:
-        raise ValueError
-    return interval
 
 class GitAutoUpdater:
     def __init__(self, repo_path: str, check_interval: int = 300, command_timeout: float = 120):
@@ -67,26 +61,14 @@ class GitAutoUpdater:
 def main():
     import argparse
 
-    def parse_interval(value: str) -> int:
-        try:
-            return positive_int(value)
-        except (TypeError, ValueError):
-            raise argparse.ArgumentTypeError('interval must be a positive integer')
-
-    def parse_timeout(value: str) -> int:
-        try:
-            return positive_int(value)
-        except (TypeError, ValueError):
-            raise argparse.ArgumentTypeError('command timeout must be a positive integer')
-    
     parser = argparse.ArgumentParser(description='Git repository auto updater')
     parser.add_argument('repo_path', help='Local repository path')
     parser.add_argument('--remote', '-r', help='Remote repository URL (used for first clone)')
-    parser.add_argument('--interval', '-i', type=parse_interval, default=300,
+    parser.add_argument('--interval', '-i', type=positive_argument('interval'), default=300,
                        help='Check interval in seconds (positive integer), default: 300 (5 min)')
     parser.add_argument('--once', action='store_true',
                        help='Run one check only, then exit')
-    parser.add_argument('--command-timeout', type=parse_timeout, default=120,
+    parser.add_argument('--command-timeout', type=positive_argument('command timeout'), default=120,
                        help='Timeout for each Git command in seconds (positive integer), default: 120')
     
     args = parser.parse_args()

@@ -5,14 +5,7 @@ from pathlib import Path
 from typing import List
 from datetime import datetime
 
-from git_updater_core import GitUpdaterCore
-
-
-def positive_int(value: str) -> int:
-    interval = int(value)
-    if interval <= 0:
-        raise ValueError
-    return interval
+from git_updater_core import GitUpdaterCore, positive_argument, positive_int
 
 
 class GitRepoManager(GitUpdaterCore):
@@ -105,30 +98,18 @@ class MultiRepoManager:
 def main() -> int:
     import argparse
 
-    def parse_interval(value: str) -> int:
-        try:
-            return positive_int(value)
-        except (TypeError, ValueError):
-            raise argparse.ArgumentTypeError('interval must be a positive integer')
-
-    def parse_timeout(value: str) -> int:
-        try:
-            return positive_int(value)
-        except (TypeError, ValueError):
-            raise argparse.ArgumentTypeError('command timeout must be a positive integer')
-    
     parser = argparse.ArgumentParser(description='Git repository auto updater (multi-repo)')
     parser.add_argument('--config', '-c', default='git_repos.txt',
                        help='Config file path, default: git_repos.txt')
-    parser.add_argument('--interval', '-i', type=parse_interval, default=300,
+    parser.add_argument('--interval', '-i', type=positive_argument('interval'), default=300,
                        help='Check interval in seconds (positive integer), default: 300 (5 min)')
     parser.add_argument('--once', action='store_true',
                        help='Run one check only, then exit')
     parser.add_argument('--status', '-s', action='store_true',
                        help='Print status for all repositories')
-    parser.add_argument('--workers', '-w', type=parse_interval, default=4,
+    parser.add_argument('--workers', '-w', type=positive_argument('workers'), default=4,
                        help='Max worker threads for multi-repo checks (positive integer), default: 4')
-    parser.add_argument('--command-timeout', type=parse_timeout, default=120,
+    parser.add_argument('--command-timeout', type=positive_argument('command timeout'), default=120,
                        help='Timeout for each Git command in seconds (positive integer), default: 120')
     
     args = parser.parse_args()

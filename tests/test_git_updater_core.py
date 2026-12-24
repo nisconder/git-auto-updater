@@ -161,6 +161,13 @@ class RepositoryUpdateTests(unittest.TestCase):
             env={**os.environ, 'PYTHONIOENCODING': 'utf-8'},
         )
 
+    def test_multi_once_clones_nested_relative_destination_exactly_once(self):
+        relative = Path('workspace') / 'project'
+        result = self.run_multi_once((relative, self.remote))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.git(self.root / relative, 'rev-parse', 'HEAD'), self.updater.get_local_commit())
+        self.assertFalse((self.root / relative.parent / relative).exists())
+
     def test_multi_once_clone_no_change_and_fast_forward_succeed(self):
         destination = self.root / 'new-clone'
         repo = (destination, self.remote)
