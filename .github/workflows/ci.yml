@@ -24,6 +24,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Check packaged modules and CLI targets
+        run: |
+          python lint_packaging.py
+          python -m unittest test_packaging
+
       - name: Install project
         run: |
           python -m pip install --upgrade pip
